@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>🎮 Đuổi Hình Bắt Chữ - Game Dân Gian Việt Nam</title>
+  <meta name="description" content="Game đoán câu ca dao tục ngữ Việt Nam qua hình ảnh. Vui nhộn, màu sắc, phù hợp mọi lứa tuổi!" />
+  <meta name="theme-color" content="#8B1A1A" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- GPU-composited background particles -->
+  <div id="particles-bg" aria-hidden="true"></div>
+
+  <!-- Fireworks canvas (GPU layer) -->
+  <canvas id="fireworks-canvas" aria-hidden="true"></canvas>
+
+  <!-- ══════════════════════════════════════════
+       SCREEN 1: INTRO
+  ══════════════════════════════════════════ -->
+  <div id="screen-intro" class="screen active" role="main">
+    <div class="lanterns-row" aria-hidden="true">
+      <span class="lantern">🏮</span><span class="lantern">🏮</span>
+      <span class="lantern">🏮</span><span class="lantern">🏮</span>
+    </div>
+
+    <div class="card intro-card">
+      <div class="badge">Ca dao tục ngữ Việt Nam</div>
+      <h1 class="intro-title">
+        <span class="title-vn">Đuổi Hình</span>
+        <span class="title-en">Bắt Chữ</span>
+      </h1>
+      <p class="intro-sub">Đoán câu ca dao · Tục ngữ · Thành ngữ Việt Nam</p>
+      <div class="intro-emojis" aria-hidden="true">🌊 🪨 🍃 🌸 🐦 🌙</div>
+
+      <div class="btn-group">
+        <button id="btn-play" class="btn btn-red" onclick="Game.gotoName()">▶ Bắt Đầu Chơi</button>
+        <button id="btn-lb"   class="btn btn-gold" onclick="Game.showLeaderboard()">🏆 Bảng Xếp Hạng</button>
+      </div>
+      <p class="intro-foot">Gia đình quây quần · Vui mỗi ngày 🎉</p>
+    </div>
+
+    <span class="deco deco-l" aria-hidden="true">🌾</span>
+    <span class="deco deco-r" aria-hidden="true">🌾</span>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       SCREEN 2: NHẬP TÊN
+  ══════════════════════════════════════════ -->
+  <div id="screen-name" class="screen" role="dialog" aria-labelledby="name-heading">
+    <div class="card name-card">
+      <h2 id="name-heading" class="name-heading">Bạn tên gì?</h2>
+      <p class="name-sub">Tên sẽ xuất hiện trên bảng xếp hạng</p>
+
+      <div class="name-input-wrap">
+        <input id="player-name-input" class="name-inp" type="text"
+          maxlength="20" placeholder="Nhập tên của bạn..."
+          autocomplete="off" autocorrect="off" spellcheck="false"
+          oninput="Game.onNameInput(this.value)"
+          onkeydown="Game.onNameKey(event)" />
+      </div>
+
+      <!-- Avatar selection -->
+      <div class="avatar-section">
+        <p class="avatar-section-label">Chọn nhân vật của bạn:</p>
+        <div id="avatar-grid" class="avatar-grid" role="listbox" aria-label="Chọn avatar"></div>
+        <div class="selected-avatar-preview" id="selected-preview">
+          <span id="selected-avatar-emoji" class="selected-avatar-emoji">😊</span>
+          <span id="selected-avatar-name" class="selected-avatar-name">Vui vẻ</span>
+        </div>
+      </div>
+
+      <!-- Saved players (quick pick) -->
+      <div id="saved-players-wrap" class="saved-players-wrap">
+        <p class="saved-label">⚡ Chơi nhanh:</p>
+        <div id="saved-players-list" class="saved-players-list"></div>
+      </div>
+
+      <div class="btn-group mt-1">
+        <button class="btn btn-ghost" onclick="Game.showIntro()">← Quay Lại</button>
+        <button id="btn-start-game" class="btn btn-red" onclick="Game.startGame()" disabled>
+          🎮 Bắt Đầu!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       SCREEN 3: GAME
+  ══════════════════════════════════════════ -->
+  <div id="screen-game" class="screen" role="main">
+
+    <!-- Sticky header -->
+    <header class="game-hdr">
+      <button class="hdr-btn" onclick="Game.confirmQuit()" aria-label="Thoát">🏠</button>
+      <!-- Player chip -->
+      <div class="player-chip" id="player-chip">
+        <span id="hdr-avatar" class="player-chip-av">😊</span>
+        <span id="hdr-name"   class="player-chip-nm">Bạn</span>
+      </div>
+      <div class="hdr-block">
+        <span class="hdr-label">ĐIỂM</span>
+        <span id="hdr-score" class="hdr-val">0</span>
+      </div>
+      <div class="hdr-block">
+        <span class="hdr-label">CÂU</span>
+        <span id="hdr-level" class="hdr-val">1/20</span>
+      </div>
+      <div class="hdr-block" id="streak-block" style="display:none">
+        <span id="hdr-streak" class="streak-val">🔥×1</span>
+      </div>
+      <!-- Timer ring -->
+      <div class="timer-ring-wrap" aria-label="Thời gian còn lại">
+        <svg class="timer-svg" viewBox="0 0 44 44" aria-hidden="true">
+          <circle class="ring-track" cx="22" cy="22" r="18"/>
+          <circle id="ring-bar" class="ring-bar" cx="22" cy="22" r="18"
+            stroke-dasharray="113.1" stroke-dashoffset="0"
+            transform="rotate(-90 22 22)"/>
+        </svg>
+        <span id="timer-num" class="timer-num">30</span>
+      </div>
+    </header>
+
+    <!-- Hint cards -->
+    <section class="hints-section" aria-label="Hình gợi ý">
+      <p class="section-label">🔍 HÌNH GỢI Ý</p>
+      <div id="hints-grid" class="hints-grid" role="list"></div>
+    </section>
+
+    <!-- Answer area -->
+    <section class="answer-section" aria-label="Khu vực trả lời">
+      <div class="input-row">
+        <input id="ans-inp" class="ans-inp" type="text"
+          placeholder="Nhập câu ca dao / tục ngữ..."
+          autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
+          onkeydown="Game.onAnswerKey(event)"
+          aria-label="Ô nhập đáp án" />
+        <button class="btn-submit" id="btn-submit" onclick="Game.submit()"
+          aria-label="Trả lời">✓</button>
+      </div>
+      <div class="action-row">
+        <button class="btn-hint-use" id="btn-hint" onclick="Game.useHint()">
+          💡 Gợi ý (<span id="hint-count">3</span>)
+        </button>
+        <button class="btn-skip" onclick="Game.skip()">⏭ Bỏ qua</button>
+      </div>
+      <div id="feedback" class="feedback" aria-live="polite"></div>
+      <div id="hint-box" class="hint-box" aria-live="polite"></div>
+    </section>
+
+    <!-- Progress bar -->
+    <div class="progress-rail" role="progressbar" aria-label="Tiến trình">
+      <div id="progress-fill" class="progress-fill"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       SCREEN 4: KẾT QUẢ MỖI CÂU
+  ══════════════════════════════════════════ -->
+  <div id="screen-result" class="screen" role="dialog">
+    <div class="card result-card" id="result-card">
+      <div id="result-emoji" class="result-emoji">🎉</div>
+      <h2 id="result-title" class="result-title">Chính Xác!</h2>
+      <div class="divider"></div>
+      <p class="result-ans-label">Đáp án đúng:</p>
+      <p id="result-ans" class="result-ans"></p>
+      <blockquote id="result-meaning" class="result-meaning"></blockquote>
+      <div id="result-pts" class="result-pts">+100</div>
+      <button class="btn btn-red btn-full" id="btn-next" onclick="Game.next()">
+        Câu Tiếp Theo ➜
+      </button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       SCREEN 5: KẾT THÚC
+  ══════════════════════════════════════════ -->
+  <div id="screen-final" class="screen" role="dialog" aria-labelledby="final-heading">
+    <div class="card final-card">
+      <div class="final-trophy">🏆</div>
+      <h2 id="final-heading" class="final-title">Kết Quả</h2>
+      <p id="final-player" class="final-player"></p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span id="st-score"  class="stat-big">0</span>
+          <span class="stat-lb">Tổng Điểm</span>
+        </div>
+        <div class="stat-box">
+          <span id="st-correct" class="stat-big">0</span>
+          <span class="stat-lb">Đúng</span>
+        </div>
+        <div class="stat-box">
+          <span id="st-avg" class="stat-big">0s</span>
+          <span class="stat-lb">Thời Gian TB</span>
+        </div>
+      </div>
+      <div id="final-rank-msg" class="final-rank-msg"></div>
+      <div class="btn-group">
+        <button class="btn btn-red"  onclick="Game.restart()">🔄 Chơi Lại</button>
+        <button class="btn btn-gold" onclick="Game.showLeaderboard()">🏆 Xếp Hạng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       SCREEN 6: LEADERBOARD
+  ══════════════════════════════════════════ -->
+  <div id="screen-leaderboard" class="screen" role="dialog" aria-labelledby="lb-heading">
+    <div class="card lb-card">
+      <div class="lb-top">
+        <button class="btn-back" onclick="Game.showIntro()">← Quay Lại</button>
+        <h2 id="lb-heading" class="lb-heading">🏆 Bảng Xếp Hạng</h2>
+        <button class="btn-clear" onclick="Game.clearLB()" title="Xóa dữ liệu">🗑</button>
+      </div>
+      <div id="lb-body" class="lb-body"></div>
+    </div>
+  </div>
+
+  <!-- Wrong flash overlay (GPU composited) -->
+  <div id="wrong-flash" class="wrong-flash" aria-hidden="true"></div>
+
+  <script src="game.js"></script>
+</body>
+</html>
